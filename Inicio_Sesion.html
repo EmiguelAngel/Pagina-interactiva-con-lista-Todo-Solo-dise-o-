@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mockup Inicio de Sesión</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
+        <h1 class="text-2xl font-semibold text-gray-800 mb-6 text-center">Inicio de Sesión</h1>
+
+        <form id="login-form" class="space-y-4">
+            <div>
+                <label for="email" class="block text-gray-700 text-sm font-bold mb-2">Correo Electrónico:</label>
+                <input type="email" id="email" name="email" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Ingrese su correo electrónico" required>
+                <p id="email-error" class="text-red-500 text-xs italic" style="display: none;"></p>
+            </div>
+            <div>
+                <label for="password" class="block text-gray-700 text-sm font-bold mb-2">Contraseña:</label>
+                <input type="password" id="password" name="password" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Ingrese su contraseña" required>
+                <p id="password-error" class="text-red-500 text-xs italic" style="display: none;"></p>
+            </div>
+            <button type="submit" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full">Iniciar Sesión</button>
+        </form>
+
+        <div class="mt-4 text-center">
+            <a href="Recuperacion_contraseña.html" class="text-blue-500 hover:underline">¿Olvidó su contraseña?</a>
+        </div>
+
+        <div class="mt-4 text-center">
+            <p class="text-gray-600">¿No tiene una cuenta? <a href="Resgistro.html" id="register-link" class="text-blue-500 hover:underline">Regístrese</a></p>
+        </div>
+
+        <div id="error-message" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mt-4" style="display: none;" role="alert">
+            <strong class="font-bold">Error:</strong>
+            <span class="block sm:inline" id="error-text"></span>
+        </div>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('login-form');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const emailError = document.getElementById('email-error');
+        const passwordError = document.getElementById('password-error');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        const registerLink = document.getElementById('register-link');
+
+        // Simulación de la base de datos de usuarios (en una aplicación real, esto vendría del servidor)
+        const usuarios = [
+            { email: 'estudiante@example.com', password: 'password123', rol: 'estudiante' },
+            { email: 'profesor@example.com', password: 'password456', rol: 'profesor' },
+        ];
+
+        loginForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+
+            let isValid = true;
+
+            // Validación del correo electrónico
+            if (!emailInput.value.trim()) {
+                emailError.textContent = 'El correo electrónico es requerido.';
+                emailError.style.display = 'block';
+                isValid = false;
+            } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value)) {
+                emailError.textContent = 'El correo electrónico no es válido.';
+                emailError.style.display = 'block';
+                isValid = false;
+            } else {
+                emailError.style.display = 'none';
+            }
+
+            // Validación de la contraseña
+            if (!passwordInput.value.trim()) {
+                passwordError.textContent = 'La contraseña es requerida.';
+                passwordError.style.display = 'block';
+                isValid = false;
+            } else {
+                passwordError.style.display = 'none';
+            }
+
+            if (isValid) {
+                // Simulación de la lógica de inicio de sesión (aquí iría la llamada real al servidor)
+                const email = emailInput.value.trim();
+                const password = passwordInput.value.trim();
+
+                const usuarioEncontrado = usuarios.find(user => user.email === email && user.password === password);
+
+                if (usuarioEncontrado) {
+                    // Inicio de sesión exitoso (simulado)
+                    errorMessage.style.display = 'none';
+                    // Redirigir a la página de inicio (Inicio.html)
+                    window.location.href = 'Inicio.html';
+                } else {
+                    // Credenciales incorrectas
+                    errorMessage.textContent = 'Credenciales incorrectas. Por favor, inténtelo de nuevo.';
+                    errorMessage.style.display = 'block';
+                }
+            } else {
+                errorMessage.style.display = 'none'; // Ocultar mensajes de error anteriores
+            }
+        });
+
+        // El enlace a "Registro.html" ya está configurado directamente en el HTML
+    </script>
+</body>
+</html>

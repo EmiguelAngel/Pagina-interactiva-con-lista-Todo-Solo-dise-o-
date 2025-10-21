@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizar Tableros</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Estilos para las tarjetas de tablero */
+        .board-card {
+            cursor: pointer;
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .board-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-2xl">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Mis Tableros</h1>
+
+        <div class="mb-6">
+            <label for="search-board" class="block text-gray-700 text-sm font-bold mb-2">Buscar Tablero:</label>
+            <input type="text" id="search-board" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Buscar por nombre, creador o fecha">
+        </div>
+
+        <div id="boards-list-container">
+            <h2 class="text-lg font-semibold text-gray-700 mb-4">Tableros a los que tienes acceso:</h2>
+            <div id="boards-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                </div>
+            <p id="no-boards-message" class="text-gray-500 text-center mt-4" style="display: none;">No se encontraron tableros.</p>
+        </div>
+
+        <div id="general-message" class="fixed bottom-4 right-4 p-3 rounded-lg shadow-lg text-white" style="display: none;"></div>
+    </div>
+
+    <script>
+        const searchBoardInput = document.getElementById('search-board');
+        const boardsList = document.getElementById('boards-list');
+        const noBoardsMessage = document.getElementById('no-boards-message');
+        const generalMessage = document.getElementById('general-message');
+
+        // Simulación de datos de tableros (similar a cómo se guardarían desde el "Crear Nuevo Tablero")
+        const allBoards = [
+            { id: 1, name: 'Proyecto Final de Graduación', creator: 'Juan Pérez', creationDate: '2023-01-15', columns: [{name: 'Por hacer'}, {name: 'En progreso'}] },
+            { id: 2, name: 'Investigación de Mercado', creator: 'María García', creationDate: '2023-02-20', columns: [{name: 'Fase 1'}, {name: 'Fase 2'}, {name: 'Completado'}] },
+            { id: 3, name: 'Plan de Marketing Q3', creator: 'Carlos Rodríguez', creationDate: '2023-03-10', columns: [{name: 'Ideas'}, {name: 'En desarrollo'}, {name: 'Lanzado'}] },
+            { id: 4, name: 'Desarrollo de Aplicación Móvil', creator: 'Juan Pérez', creationDate: '2023-04-01', columns: [{name: 'Backlog'}, {name: 'Sprint Actual'}, {name: 'QA'}, {name: 'Listo'}] },
+            { id: 5, name: 'Diseño de Interfaz de Usuario', creator: 'Ana Martínez', creationDate: '2023-05-05', columns: [{name: 'Concepto'}, {name: 'Wireframes'}, {name: 'Prototipo'}] },
+        ];
+
+        // Función para mostrar mensajes temporales
+        function showMessage(message, type = 'info') {
+            generalMessage.textContent = message;
+            generalMessage.classList.remove('bg-blue-500', 'bg-red-500', 'bg-green-500');
+            if (type === 'success') {
+                generalMessage.classList.add('bg-green-500');
+            } else if (type === 'error') {
+                generalMessage.classList.add('bg-red-500');
+            } else {
+                generalMessage.classList.add('bg-blue-500');
+            }
+            generalMessage.style.display = 'block';
+            setTimeout(() => {
+                generalMessage.style.display = 'none';
+            }, 3000);
+        }
+
+        // Función para renderizar la lista de tableros
+        function renderBoards(boardsToDisplay) {
+            boardsList.innerHTML = ''; // Limpiar la lista actual
+            if (boardsToDisplay.length === 0) {
+                noBoardsMessage.style.display = 'block';
+            } else {
+                noBoardsMessage.style.display = 'none';
+                boardsToDisplay.forEach(board => {
+                    const boardCard = document.createElement('div');
+                    boardCard.classList.add('board-card', 'bg-gray-100', 'p-4', 'rounded-lg', 'shadow-sm', 'hover:bg-gray-200');
+                    boardCard.dataset.boardId = board.id; // Almacenar el ID del tablero
+                    boardCard.innerHTML = `
+                        <h3 class="text-xl font-semibold text-gray-800 mb-2">${board.name}</h3>
+                        <p class="text-gray-600 text-sm"><strong>Creador:</strong> ${board.creator}</p>
+                        <p class="text-gray-600 text-sm"><strong>Fecha de Creación:</strong> ${board.creationDate}</p>
+                        <p class="text-gray-600 text-sm mt-2"><strong>Columnas:</strong> ${board.columns.map(col => col.name).join(', ')}</p>
+                    `;
+                    // Simular la navegación al hacer clic en un tablero
+                    boardCard.addEventListener('click', () => {
+                        showMessage(`Abriendo tablero: "${board.name}"`, 'info');
+                        // En una aplicación real, aquí iría la redirección a la página del tablero de tareas
+                        window.location.href = `Crear_Tareas.html?boardId=${board.id}`; // Ejemplo de redirección
+                    });
+                    boardsList.appendChild(boardCard);
+                });
+            }
+        }
+
+        // Event listener para la búsqueda
+        searchBoardInput.addEventListener('input', () => {
+            const searchTerm = searchBoardInput.value.toLowerCase();
+            const filteredBoards = allBoards.filter(board =>
+                board.name.toLowerCase().includes(searchTerm) ||
+                board.creator.toLowerCase().includes(searchTerm) ||
+                board.creationDate.toLowerCase().includes(searchTerm)
+            );
+            renderBoards(filteredBoards);
+        });
+
+        // Cargar todos los tableros al inicio
+        window.onload = () => {
+            renderBoards(allBoards);
+        };
+    </script>
+</body>
+</html>

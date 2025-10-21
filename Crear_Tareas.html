@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear y Mover Tareas</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Estilos para el modal */
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Estilos para arrastrar y soltar */
+        .task-card {
+            cursor: grab;
+        }
+        .task-card.dragging {
+            opacity: 0.5;
+            border: 2px dashed #3B82F6;
+        }
+        .column-dropzone {
+            min-height: 100px; /* Asegura que las columnas tengan un área para soltar */
+        }
+        .column-dropzone.drag-over {
+            background-color: #DBEAFE; /* bg-blue-100 */
+            border: 2px dashed #60A5FA; /* border-blue-400 */
+        }
+        /* Estilos para etiquetas */
+        .tag {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            margin-right: 0.25rem;
+            margin-bottom: 0.25rem;
+            border-radius: 9999px; /* full rounded */
+            font-size: 0.75rem; /* text-xs */
+            font-weight: 600; /* font-semibold */
+            background-color: #E2E8F0; /* bg-gray-200 */
+            color: #4A5568; /* text-gray-700 */
+        }
+        /* Estilos para prioridad */
+        .priority-high { background-color: #FEE2E2; color: #DC2626; } /* bg-red-100 text-red-600 */
+        .priority-medium { background-color: #FEF3C7; color: #D97706; } /* bg-yellow-100 text-yellow-700 */
+        .priority-low { background-color: #D1FAE5; color: #059669; } /* bg-green-100 text-green-700 */
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-4xl">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Tablero de Tareas del Proyecto</h1>
+
+        <div class="mb-6">
+            <label for="task-search-input" class="block text-gray-700 text-sm font-bold mb-2">Buscar Tareas:</label>
+            <input type="text" id="task-search-input" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Buscar por título, descripción, responsable o etiqueta">
+        </div>
+
+        <div class="mb-6 text-center">
+            <button id="create-task-button" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg focus:outline-none focus:shadow-outline flex items-center justify-center mx-auto">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+                Crear Tarea
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div id="todo-column" class="bg-gray-200 p-4 rounded-lg shadow-sm column-dropzone" data-status="Por hacer">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">Por hacer</h2>
+                <div id="todo-tasks" class="space-y-3">
+                    </div>
+            </div>
+            <div id="in-progress-column" class="bg-gray-200 p-4 rounded-lg shadow-sm column-dropzone" data-status="En progreso">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">En progreso</h2>
+                <div id="in-progress-tasks" class="space-y-3">
+                    </div>
+            </div>
+            <div id="done-column" class="bg-gray-200 p-4 rounded-lg shadow-sm column-dropzone" data-status="Hecho">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">Hecho</h2>
+                <div id="done-tasks" class="space-y-3">
+                    </div>
+            </div>
+        </div>
+
+        <div id="task-modal" class="fixed inset-0 modal-overlay z-50" style="display: none;">
+            <div class="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
+                <h2 id="modal-title" class="text-2xl font-semibold text-gray-800 mb-6 text-center">Crear Nueva Tarea</h2>
+                <form id="task-form" class="space-y-4">
+                    <div>
+                        <label for="task-title" class="block text-gray-700 text-sm font-bold mb-2">Título de la Tarea:</label>
+                        <input type="text" id="task-title" name="taskTitle" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Ingrese el título de la tarea" required>
+                        <p id="task-title-error" class="text-red-500 text-xs italic" style="display: none;"></p>
+                    </div>
+                    <div>
+                        <label for="task-description" class="block text-gray-700 text-sm font-bold mb-2">Descripción (Opcional):</label>
+                        <textarea id="task-description" name="taskDescription" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Ingrese una descripción para la tarea"></textarea>
+                    </div>
+                    <div>
+                        <label for="task-responsible" class="block text-gray-700 text-sm font-bold mb-2">Responsable (Opcional):</label>
+                        <select id="task-responsible" name="taskResponsible" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                            <option value="">Seleccionar responsable</option>
+                            </select>
+                    </div>
+                    <div>
+                        <label for="task-due-date" class="block text-gray-700 text-sm font-bold mb-2">Fecha de Vencimiento (Opcional):</label>
+                        <input type="date" id="task-due-date" name="taskDueDate" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                        <p id="task-due-date-error" class="text-red-500 text-xs italic" style="display: none;"></p>
+                    </div>
+                    <div>
+                        <label for="task-priority" class="block text-gray-700 text-sm font-bold mb-2">Prioridad (Opcional):</label>
+                        <select id="task-priority" name="taskPriority" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                            <option value="">Seleccionar prioridad</option>
+                            <option value="Alta">Alta</option>
+                            <option value="Media">Media</option>
+                            <option value="Baja">Baja</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="task-tags" class="block text-gray-700 text-sm font-bold mb-2">Etiquetas (separadas por coma):</label>
+                        <input type="text" id="task-tags" name="taskTags" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Ej: Urgente, Diseño, Backend">
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Subtareas:</label>
+                        <div id="subtasks-list" class="space-y-2 mb-2">
+                            </div>
+                        <div class="flex">
+                            <input type="text" id="new-subtask-input" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mr-2" placeholder="Añadir nueva subtarea">
+                            <button type="button" id="add-subtask-button" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-3 rounded focus:outline-none focus:shadow-outline">Añadir</button>
+                        </div>
+                    </div>
+
+                    <input type="hidden" id="editing-task-id"> <div class="flex justify-end space-x-2">
+                        <button type="button" id="cancel-task-button" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Cancelar</button>
+                        <button type="submit" id="save-task-button" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Guardar Tarea</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="confirm-delete-modal" class="fixed inset-0 modal-overlay z-50" style="display: none;">
+            <div class="bg-white p-8 rounded-lg shadow-xl w-full max-w-sm text-center">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">Confirmar Eliminación</h2>
+                <p class="text-gray-700 mb-6">¿Estás seguro de que quieres eliminar esta tarea?</p>
+                <div class="flex justify-center space-x-4">
+                    <button type="button" id="cancel-delete-button" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Cancelar</button>
+                    <button type="button" id="confirm-delete-button" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-shadow-outline">Eliminar</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="general-message" class="fixed bottom-4 right-4 p-3 rounded-lg shadow-lg text-white" style="display: none;"></div>
+    </div>
+
+    <script>
+        const createTaskButton = document.getElementById('create-task-button');
+        const taskModal = document.getElementById('task-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const cancelTaskButton = document.getElementById('cancel-task-button');
+        const taskForm = document.getElementById('task-form');
+        const taskTitleInput = document.getElementById('task-title');
+        const taskDescriptionInput = document.getElementById('task-description');
+        const taskResponsibleSelect = document.getElementById('task-responsible');
+        const taskDueDateInput = document.getElementById('task-due-date');
+        const taskPrioritySelect = document.getElementById('task-priority'); // Nuevo
+        const taskTagsInput = document.getElementById('task-tags'); // Nuevo
+        const newSubtaskInput = document.getElementById('new-subtask-input'); // Nuevo
+        const addSubtaskButton = document.getElementById('add-subtask-button'); // Nuevo
+        const subtasksListContainer = document.getElementById('subtasks-list'); // Nuevo
+        const taskSearchInput = document.getElementById('task-search-input'); // Nuevo
+
+        const editingTaskIdInput = document.getElementById('editing-task-id');
+        const taskTitleError = document.getElementById('task-title-error');
+        const taskDueDateError = document.getElementById('task-due-date-error');
+        const generalMessage = document.getElementById('general-message');
+
+        const todoTasksContainer = document.getElementById('todo-tasks');
+        const inProgressTasksContainer = document.getElementById('in-progress-tasks');
+        const doneTasksContainer = document.getElementById('done-tasks');
+
+        const confirmDeleteModal = document.getElementById('confirm-delete-modal');
+        const cancelDeleteButton = document.getElementById('cancel-delete-button');
+        const confirmDeleteButton = document.getElementById('confirm-delete-button');
+
+        let taskIdToDelete = null;
+        let currentSubtasks = []; // Para manejar subtareas en el modal
+
+        // Simulación de miembros del tablero
+        const boardMembers = [
+            { id: 1, name: 'Juan Pérez' },
+            { id: 2, name: 'María García' },
+            { id: 3, name: 'Carlos Rodríguez' }
+        ];
+
+        // Simulación de tareas con nuevas propiedades
+        let tasks = [
+            { id: 1, title: 'Diseñar interfaz de usuario', description: 'Crear wireframes y mockups para la aplicación.', responsibleId: 1, dueDate: '2024-06-10', status: 'Por hacer', priority: 'Alta', tags: ['Diseño', 'Frontend'], subtasks: [{id: 1, title: 'Crear wireframes', completed: true}, {id: 2, title: 'Diseñar mockups', completed: false}] },
+            { id: 2, title: 'Implementar autenticación', description: 'Desarrollar el módulo de inicio de sesión y registro.', responsibleId: 2, dueDate: '2024-06-15', status: 'En progreso', priority: 'Alta', tags: ['Backend', 'Seguridad'], subtasks: [{id: 1, title: 'Configurar base de datos', completed: true}, {id: 2, title: 'Desarrollar API de login', completed: false}] },
+            { id: 3, title: 'Configurar base de datos', description: 'Crear esquemas y tablas iniciales.', responsibleId: 3, dueDate: '2024-05-25', status: 'Hecho', priority: 'Media', tags: ['Base de Datos'], subtasks: [{id: 1, title: 'Definir esquemas', completed: true}] }
+        ];
+        let nextTaskId = 4;
+        let nextSubtaskId = 100; // Para IDs de subtareas
+
+        // Función para mostrar mensajes temporales
+        function showMessage(message, type = 'success') {
+            generalMessage.textContent = message;
+            generalMessage.classList.remove('bg-red-500', 'bg-green-500', 'bg-blue-500');
+            if (type === 'success') {
+                generalMessage.classList.add('bg-green-500');
+            } else if (type === 'error') {
+                generalMessage.classList.add('bg-red-500');
+            } else {
+                generalMessage.classList.add('bg-blue-500');
+            }
+            generalMessage.style.display = 'block';
+            setTimeout(() => {
+                generalMessage.style.display = 'none';
+            }, 3000);
+        }
+
+        // Función para cargar los miembros en el selector de responsable
+        function loadResponsibleMembers() {
+            taskResponsibleSelect.innerHTML = '<option value="">Seleccionar responsable</option>';
+            boardMembers.forEach(member => {
+                const option = document.createElement('option');
+                option.value = member.id;
+                option.textContent = member.name;
+                taskResponsibleSelect.appendChild(option);
+            });
+        }
+
+        // Funciones para manejar subtareas en el modal
+        function renderSubtasksInModal() {
+            subtasksListContainer.innerHTML = '';
+            currentSubtasks.forEach(subtask => {
+                const subtaskDiv = document.createElement('div');
+                subtaskDiv.classList.add('flex', 'items-center', 'justify-between', 'bg-gray-100', 'p-2', 'rounded-md');
+                subtaskDiv.innerHTML = `
+                    <label class="flex items-center">
+                        <input type="checkbox" class="form-checkbox h-4 w-4 text-blue-600" ${subtask.completed ? 'checked' : ''} data-subtask-id="${subtask.id}">
+                        <span class="ml-2 text-gray-700 ${subtask.completed ? 'line-through' : ''}">${subtask.title}</span>
+                    </label>
+                    <button type="button" class="text-red-500 hover:text-red-700 text-sm delete-subtask-button" data-subtask-id="${subtask.id}">Eliminar</button>
+                `;
+                subtasksListContainer.appendChild(subtaskDiv);
+            });
+
+            // Añadir event listeners a los checkboxes de subtareas
+            subtasksListContainer.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                checkbox.addEventListener('change', (e) => {
+                    const subtaskId = parseInt(e.target.dataset.subtaskId);
+                    const subtask = currentSubtasks.find(st => st.id === subtaskId);
+                    if (subtask) {
+                        subtask.completed = e.target.checked;
+                        renderSubtasksInModal(); // Volver a renderizar para actualizar el estilo
+                    }
+                });
+            });
+
+            // Añadir event listeners a los botones de eliminar subtarea
+            subtasksListContainer.querySelectorAll('.delete-subtask-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const subtaskId = parseInt(e.target.dataset.subtaskId);
+                    currentSubtasks = currentSubtasks.filter(st => st.id !== subtaskId);
+                    renderSubtasksInModal();
+                });
+            });
+        }
+
+        addSubtaskButton.addEventListener('click', () => {
+            const subtaskTitle = newSubtaskInput.value.trim();
+            if (subtaskTitle) {
+                currentSubtasks.push({ id: nextSubtaskId++, title: subtaskTitle, completed: false });
+                newSubtaskInput.value = '';
+                renderSubtasksInModal();
+            }
+        });
+
+        // Función para renderizar las tareas en sus respectivas columnas
+        function renderTasks() {
+            todoTasksContainer.innerHTML = '';
+            inProgressTasksContainer.innerHTML = '';
+            doneTasksContainer.innerHTML = '';
+
+            const searchTerm = taskSearchInput.value.toLowerCase();
+            const filteredTasks = tasks.filter(task => {
+                const matchesTitle = task.title.toLowerCase().includes(searchTerm);
+                const matchesDescription = task.description ? task.description.toLowerCase().includes(searchTerm) : false;
+                const responsible = boardMembers.find(member => member.id === task.responsibleId);
+                const matchesResponsible = responsible ? responsible.name.toLowerCase().includes(searchTerm) : false;
+                const matchesTags = task.tags ? task.tags.some(tag => tag.toLowerCase().includes(searchTerm)) : false;
+
+                return matchesTitle || matchesDescription || matchesResponsible || matchesTags;
+            });
+
+
+            filteredTasks.forEach(task => {
+                const taskCard = document.createElement('div');
+                taskCard.classList.add('task-card', 'bg-white', 'p-3', 'rounded-md', 'shadow-sm', 'border', 'border-gray-300', 'cursor-grab');
+                taskCard.setAttribute('draggable', 'true');
+                taskCard.dataset.taskId = task.id;
+
+                let responsibleName = 'Sin asignar';
+                if (task.responsibleId) {
+                    const responsible = boardMembers.find(member => member.id === task.responsibleId);
+                    if (responsible) {
+                        responsibleName = responsible.name;
+                    }
+                }
+
+                let dueDateDisplay = task.dueDate ? `Fecha Límite: ${task.dueDate}` : '';
+
+                let statusColorClass = '';
+                if (task.status === 'Por hacer') {
+                    statusColorClass = 'bg-red-200 text-red-800';
+                } else if (task.status === 'En progreso') {
+                    statusColorClass = 'bg-blue-200 text-blue-800';
+                } else if (task.status === 'Hecho') {
+                    statusColorClass = 'bg-green-200 text-green-800';
+                }
+
+                let priorityClass = '';
+                if (task.priority === 'Alta') {
+                    priorityClass = 'priority-high';
+                } else if (task.priority === 'Media') {
+                    priorityClass = 'priority-medium';
+                } else if (task.priority === 'Baja') {
+                    priorityClass = 'priority-low';
+                }
+
+                const tagsHtml = (task.tags && task.tags.length > 0) ?
+                    `<div class="flex flex-wrap mt-2">${task.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}</div>` : '';
+
+                const completedSubtasksCount = task.subtasks ? task.subtasks.filter(st => st.completed).length : 0;
+                const totalSubtasksCount = task.subtasks ? task.subtasks.length : 0;
+                const subtasksProgressHtml = (totalSubtasksCount > 0) ?
+                    `<p class="text-gray-600 text-xs mt-1">Subtareas: ${completedSubtasksCount}/${totalSubtasksCount}</p>` : '';
+
+                taskCard.innerHTML = `
+                    <h4 class="font-semibold text-gray-900">${task.title}</h4>
+                    ${task.description ? `<p class="text-gray-700 text-sm mt-1">${task.description}</p>` : ''}
+                    <p class="text-gray-600 text-xs mt-2">Responsable: ${responsibleName}</p>
+                    ${dueDateDisplay ? `<p class="text-gray-600 text-xs">${dueDateDisplay}</p>` : ''}
+                    ${tagsHtml}
+                    ${subtasksProgressHtml}
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${statusColorClass}">${task.status}</span>
+                        ${task.priority ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${priorityClass}">${task.priority}</span>` : ''}
+                        <div>
+                            <button class="edit-task-button text-blue-500 hover:text-blue-700 mr-2" data-id="${task.id}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zm-6.586 4.586A2 2 0 0110 10v2a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h2z" />
+                                </svg>
+                            </button>
+                            <button class="delete-task-button text-red-500 hover:text-red-700" data-id="${task.id}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                taskCard.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', task.id);
+                    taskCard.classList.add('dragging');
+                });
+
+                taskCard.addEventListener('dragend', () => {
+                    taskCard.classList.remove('dragging');
+                });
+
+                if (task.status === 'Por hacer') {
+                    todoTasksContainer.appendChild(taskCard);
+                } else if (task.status === 'En progreso') {
+                    inProgressTasksContainer.appendChild(taskCard);
+                } else if (task.status === 'Hecho') {
+                    doneTasksContainer.appendChild(taskCard);
+                }
+            });
+            // Si no hay tareas filtradas, mostrar un mensaje
+            if (filteredTasks.length === 0 && searchTerm !== '') {
+                todoTasksContainer.innerHTML = '<p class="text-gray-500 text-center">No se encontraron tareas con ese criterio.</p>';
+                inProgressTasksContainer.innerHTML = '';
+                doneTasksContainer.innerHTML = '';
+            } else if (tasks.length === 0 && searchTerm === '') {
+                todoTasksContainer.innerHTML = '<p class="text-gray-500 text-center">No hay tareas creadas aún.</p>';
+                inProgressTasksContainer.innerHTML = '';
+                doneTasksContainer.innerHTML = '';
+            }
+
+
+            document.querySelectorAll('.edit-task-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const id = parseInt(e.currentTarget.dataset.id);
+                    const taskToEdit = tasks.find(t => t.id === id);
+                    if (taskToEdit) {
+                        modalTitle.textContent = 'Editar Tarea';
+                        taskForm.reset(); // Limpiar el formulario primero
+                        taskTitleInput.value = taskToEdit.title;
+                        taskDescriptionInput.value = taskToEdit.description || '';
+                        taskResponsibleSelect.value = taskToEdit.responsibleId || '';
+                        taskDueDateInput.value = taskToEdit.dueDate || '';
+                        taskPrioritySelect.value = taskToEdit.priority || ''; // Cargar prioridad
+                        taskTagsInput.value = (taskToEdit.tags && taskToEdit.tags.length > 0) ? taskToEdit.tags.join(', ') : ''; // Cargar etiquetas
+                        currentSubtasks = taskToEdit.subtasks ? JSON.parse(JSON.stringify(taskToEdit.subtasks)) : []; // Copiar subtareas
+                        renderSubtasksInModal(); // Renderizar subtareas en el modal
+
+                        editingTaskIdInput.value = id;
+                        taskModal.style.display = 'flex';
+                        loadResponsibleMembers();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.delete-task-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    taskIdToDelete = parseInt(e.currentTarget.dataset.id);
+                    confirmDeleteModal.style.display = 'flex';
+                });
+            });
+        }
+
+        document.querySelectorAll('.column-dropzone').forEach(column => {
+            column.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                column.classList.add('drag-over');
+            });
+
+            column.addEventListener('dragleave', (e) => {
+                column.classList.remove('drag-over');
+            });
+
+            column.addEventListener('drop', (e) => {
+                e.preventDefault();
+                column.classList.remove('drag-over');
+                const taskId = parseInt(e.dataTransfer.getData('text/plain'));
+                const newStatus = column.dataset.status;
+
+                const taskIndex = tasks.findIndex(t => t.id === taskId);
+                if (taskIndex > -1) {
+                    tasks[taskIndex].status = newStatus;
+                    showMessage(`Tarea "${tasks[taskIndex].title}" movida a "${newStatus}".`, 'success');
+                    renderTasks();
+                }
+            });
+        });
+
+
+        createTaskButton.addEventListener('click', () => {
+            modalTitle.textContent = 'Crear Nueva Tarea';
+            taskForm.reset();
+            taskTitleError.style.display = 'none';
+            taskDueDateError.style.display = 'none';
+            editingTaskIdInput.value = '';
+            currentSubtasks = []; // Limpiar subtareas para nueva tarea
+            renderSubtasksInModal(); // Asegurarse de que la lista de subtareas esté vacía
+            taskModal.style.display = 'flex';
+            loadResponsibleMembers();
+        });
+
+        cancelTaskButton.addEventListener('click', () => {
+            taskModal.style.display = 'none';
+        });
+
+        taskForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+
+            let isValid = true;
+
+            if (!taskTitleInput.value.trim()) {
+                taskTitleError.textContent = 'El título de la tarea es obligatorio.';
+                taskTitleError.style.display = 'block';
+                isValid = false;
+            } else {
+                taskTitleError.style.display = 'none';
+            }
+
+            const today = new Date().toISOString().split('T')[0];
+            if (taskDueDateInput.value && taskDueDateInput.value < today) {
+                taskDueDateError.textContent = 'La fecha de vencimiento no puede ser una fecha pasada.';
+                taskDueDateError.style.display = 'block';
+                isValid = false;
+            } else {
+                taskDueDateError.style.display = 'none';
+            }
+
+            if (isValid) {
+                const id = editingTaskIdInput.value;
+                const tagsArray = taskTagsInput.value.split(',').map(tag => tag.trim()).filter(tag => tag !== '');
+
+                if (id) {
+                    const taskToUpdate = tasks.find(t => t.id === parseInt(id));
+                    if (taskToUpdate) {
+                        taskToUpdate.title = taskTitleInput.value.trim();
+                        taskToUpdate.description = taskDescriptionInput.value.trim();
+                        taskToUpdate.responsibleId = taskResponsibleSelect.value ? parseInt(taskResponsibleSelect.value) : null;
+                        taskToUpdate.dueDate = taskDueDateInput.value;
+                        taskToUpdate.priority = taskPrioritySelect.value || ''; // Guardar prioridad
+                        taskToUpdate.tags = tagsArray; // Guardar etiquetas
+                        taskToUpdate.subtasks = currentSubtasks; // Guardar subtareas
+                        showMessage('Tarea actualizada exitosamente.', 'success');
+                    }
+                } else {
+                    const newTask = {
+                        id: nextTaskId++,
+                        title: taskTitleInput.value.trim(),
+                        description: taskDescriptionInput.value.trim(),
+                        responsibleId: taskResponsibleSelect.value ? parseInt(taskResponsibleSelect.value) : null,
+                        dueDate: taskDueDateInput.value,
+                        status: 'Por hacer',
+                        priority: taskPrioritySelect.value || '', // Guardar prioridad
+                        tags: tagsArray, // Guardar etiquetas
+                        subtasks: currentSubtasks // Guardar subtareas
+                    };
+                    tasks.push(newTask);
+                    showMessage('Tarea creada exitosamente.', 'success');
+                }
+                renderTasks();
+                taskModal.style.display = 'none';
+            } else {
+                showMessage('Por favor, corrija los errores en el formulario.', 'error');
+            }
+        });
+
+        cancelDeleteButton.addEventListener('click', () => {
+            confirmDeleteModal.style.display = 'none';
+            taskIdToDelete = null;
+        });
+
+        confirmDeleteButton.addEventListener('click', () => {
+            if (taskIdToDelete !== null) {
+                tasks = tasks.filter(task => task.id !== taskIdToDelete);
+                renderTasks();
+                showMessage('Tarea eliminada exitosamente.', 'success');
+                confirmDeleteModal.style.display = 'none';
+                taskIdToDelete = null;
+            }
+        });
+
+        // Event listener para el campo de búsqueda de tareas
+        taskSearchInput.addEventListener('input', renderTasks);
+
+
+        window.onload = () => {
+            loadResponsibleMembers();
+            renderTasks();
+        };
+    </script>
+</body>
+</html>

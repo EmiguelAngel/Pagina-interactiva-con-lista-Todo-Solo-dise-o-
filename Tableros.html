@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero de Proyecto</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Estilos para arrastrar y soltar (opcional, para futura implementación de reordenar) */
+        .column-item.dragging {
+            opacity: 0.5;
+            border: 2px dashed #3B82F6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-4xl">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Crear Nuevo Tablero</h1>
+
+        <div class="mb-6">
+            <label for="board-name" class="block text-gray-700 text-sm font-bold mb-2">Nombre del Tablero:</label>
+            <input type="text" id="board-name" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Ej: Proyecto Final de Graduación" value="Nuevo Proyecto" required>
+        </div>
+
+        <div id="columns-container" class="flex flex-wrap gap-4 mb-6">
+            </div>
+
+        <div class="flex flex-wrap justify-center gap-4 mb-6">
+            <button id="add-column-button" class="bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
+                Añadir Nueva Columna
+            </button>
+            <button id="save-board-button" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
+                Guardar Tablero
+            </button>
+        </div>
+
+        <div class="mt-6 p-4 bg-gray-50 rounded-md border border-gray-200 text-center">
+            <h2 class="text-lg font-semibold text-gray-800 mb-3">Navegación Rápida</h2>
+            <div class="flex flex-wrap justify-center gap-4">
+                <button id="go-to-all-boards-button" class="bg-indigo-500 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
+                    Ir a Tableros Guardados
+                </button>
+                <button id="go-to-create-tasks-button" class="bg-teal-500 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
+                    Ir a Crear Tareas
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-6 p-4 bg-blue-50 rounded-md border border-blue-200">
+            <h2 class="text-lg font-semibold text-blue-800 mb-2">Compartir Tablero</h2>
+            <p class="text-blue-700 mb-4">Puedes compartir este tablero con otros colaboradores ingresando sus correos electrónicos.</p>
+            <input type="email" id="share-email" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mb-2" placeholder="Correo electrónico del colaborador">
+            <button id="share-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
+                Compartir
+            </button>
+            <div id="share-message" class="text-sm mt-2" style="display: none;"></div>
+        </div>
+
+        <div id="column-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center" style="display: none;">
+            <div class="bg-white p-6 rounded-lg shadow-xl w-full max-w-sm">
+                <h2 id="modal-title" class="text-xl font-semibold text-gray-800 mb-4">Añadir Columna</h2>
+                <label for="column-name-input" class="block text-gray-700 text-sm font-bold mb-2">Nombre de la Columna:</label>
+                <input type="text" id="column-name-input" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mb-4" required>
+                <input type="hidden" id="editing-column-id">
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancel-column-button" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded">Cancelar</button>
+                    <button type="button" id="save-column-button" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">Guardar</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="general-message" class="fixed bottom-4 right-4 bg-blue-500 text-white p-3 rounded-lg shadow-lg" style="display: none;"></div>
+    </div>
+
+    <script>
+        const boardNameInput = document.getElementById('board-name');
+        const columnsContainer = document.getElementById('columns-container');
+        const addColumnButton = document.getElementById('add-column-button');
+        const saveBoardButton = document.getElementById('save-board-button'); // Nuevo botón
+        const goToAllBoardsButton = document.getElementById('go-to-all-boards-button'); // Nuevo botón
+        const goToCreateTasksButton = document.getElementById('go-to-create-tasks-button'); // Nuevo botón
+        const columnModal = document.getElementById('column-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const columnNameInput = document.getElementById('column-name-input');
+        const editingColumnId = document.getElementById('editing-column-id');
+        const cancelColumnButton = document.getElementById('cancel-column-button');
+        const saveColumnButton = document.getElementById('save-column-button');
+        const shareButton = document.getElementById('share-button');
+        const shareEmailInput = document.getElementById('share-email');
+        const shareMessage = document.getElementById('share-message');
+        const generalMessage = document.getElementById('general-message');
+
+        let columns = [
+            { id: 1, name: 'Por hacer' },
+            { id: 2, name: 'En progreso' },
+            { id: 3, name: 'Hecho' }
+        ];
+        let nextColumnId = 4;
+
+        // Simulación de una base de datos de tableros guardados
+        let savedBoards = [];
+
+        // Función para mostrar mensajes temporales
+        function showMessage(message, type = 'success') {
+            generalMessage.textContent = message;
+            generalMessage.classList.remove('bg-blue-500', 'bg-red-500', 'bg-green-500');
+            if (type === 'success') {
+                generalMessage.classList.add('bg-green-500');
+            } else if (type === 'error') {
+                generalMessage.classList.add('bg-red-500');
+            } else {
+                generalMessage.classList.add('bg-blue-500');
+            }
+            generalMessage.style.display = 'block';
+            setTimeout(() => {
+                generalMessage.style.display = 'none';
+            }, 3000);
+        }
+
+        // Función para renderizar las columnas
+        function renderColumns() {
+            columnsContainer.innerHTML = '';
+            columns.forEach(column => {
+                const columnDiv = document.createElement('div');
+                columnDiv.classList.add('column-item', 'bg-gray-200', 'p-4', 'rounded-lg', 'shadow-sm', 'w-64', 'flex-shrink-0');
+                columnDiv.dataset.id = column.id;
+                columnDiv.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="font-semibold text-gray-800 text-lg">${column.name}</h3>
+                        <div class="flex space-x-2">
+                            <button class="edit-column-button text-blue-500 hover:text-blue-700" data-id="${column.id}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zm-6.586 4.586A2 2 0 0110 10v2a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h2z" />
+                                </svg>
+                            </button>
+                            <button class="delete-column-button text-red-500 hover:text-red-700" data-id="${column.id}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-2 rounded-md text-sm text-gray-600">
+                        <p>Arrastra y suelta tarjetas aquí...</p>
+                    </div>
+                `;
+                columnsContainer.appendChild(columnDiv);
+            });
+
+            // Añadir event listeners a los botones de editar y eliminar
+            document.querySelectorAll('.edit-column-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const id = parseInt(e.currentTarget.dataset.id);
+                    const columnToEdit = columns.find(col => col.id === id);
+                    if (columnToEdit) {
+                        modalTitle.textContent = 'Editar Columna';
+                        columnNameInput.value = columnToEdit.name;
+                        editingColumnId.value = id;
+                        columnModal.style.display = 'flex';
+                    }
+                });
+            });
+
+            document.querySelectorAll('.delete-column-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const id = parseInt(e.currentTarget.dataset.id);
+                    // Reemplazar confirm() con un modal personalizado si es necesario, por ahora se mantiene para simplicidad
+                    if (confirm('¿Está seguro de que desea eliminar esta columna?')) {
+                        columns = columns.filter(col => col.id !== id);
+                        renderColumns();
+                        showMessage('Columna eliminada exitosamente.', 'success');
+                    }
+                });
+            });
+        }
+
+        // Event listener para el botón "Añadir Nueva Columna"
+        addColumnButton.addEventListener('click', () => {
+            modalTitle.textContent = 'Añadir Columna';
+            columnNameInput.value = '';
+            editingColumnId.value = ''; // Limpiar el ID si estamos añadiendo
+            columnModal.style.display = 'flex';
+        });
+
+        // Event listener para el botón "Cancelar" del modal
+        cancelColumnButton.addEventListener('click', () => {
+            columnModal.style.display = 'none';
+        });
+
+        // Event listener para el botón "Guardar" del modal de columna
+        saveColumnButton.addEventListener('click', () => {
+            const name = columnNameInput.value.trim();
+            if (!name) {
+                showMessage('El nombre de la columna no puede estar vacío.', 'error');
+                return;
+            }
+
+            const id = editingColumnId.value;
+            if (id) {
+                // Editar columna existente
+                const columnToUpdate = columns.find(col => col.id === parseInt(id));
+                if (columnToUpdate) {
+                    columnToUpdate.name = name;
+                    showMessage('Columna actualizada exitosamente.', 'success');
+                }
+            } else {
+                // Añadir nueva columna
+                columns.push({ id: nextColumnId++, name: name });
+                showMessage('Columna añadida exitosamente.', 'success');
+            }
+            renderColumns();
+            columnModal.style.display = 'none';
+        });
+
+        // Event listener para el botón "Guardar Tablero"
+        saveBoardButton.addEventListener('click', () => {
+            const boardName = boardNameInput.value.trim();
+            if (!boardName) {
+                showMessage('El nombre del tablero es obligatorio.', 'error');
+                return;
+            }
+
+            const newBoard = {
+                id: Date.now(), // ID único para el tablero
+                name: boardName,
+                columns: JSON.parse(JSON.stringify(columns)), // Copia profunda de las columnas
+                creator: 'Usuario Actual', // Simulación del creador
+                creationDate: new Date().toLocaleDateString('es-ES')
+            };
+
+            savedBoards.push(newBoard);
+            console.log('Tablero guardado:', newBoard); // Para ver en la consola
+            showMessage('Tablero "' + boardName + '" guardado exitosamente.', 'success');
+
+            // Opcional: Resetear el formulario para crear un nuevo tablero
+            boardNameInput.value = 'Nuevo Proyecto';
+            columns = [
+                { id: 1, name: 'Por hacer' },
+                { id: 2, name: 'En progreso' },
+                { id: 3, name: 'Hecho' }
+            ];
+            nextColumnId = 4;
+            renderColumns();
+        });
+
+        // Event listener para el botón "Ir a Tableros Guardados"
+        goToAllBoardsButton.addEventListener('click', () => {
+            showMessage('Redirigiendo a la página de tableros guardados...', 'info');
+            // En una aplicación real, esto redirigiría a Visualizar_tableros.html
+            window.location.href = 'Visualizar_tableros.html';
+        });
+
+        // Event listener para el botón "Ir a Crear Tareas"
+        goToCreateTasksButton.addEventListener('click', () => {
+            showMessage('Redirigiendo a la página de creación de tareas...', 'info');
+            // En una aplicación real, esto redirigiría a Crear_Tareas.html
+            window.location.href = 'Crear_Tareas.html';
+        });
+
+
+        // Event listener para el botón "Compartir"
+        shareButton.addEventListener('click', () => {
+            const email = shareEmailInput.value.trim();
+            if (!email) {
+                shareMessage.textContent = 'Por favor, ingrese un correo electrónico para compartir.';
+                shareMessage.classList.remove('text-green-600');
+                shareMessage.classList.add('text-red-600');
+                shareMessage.style.display = 'block';
+                return;
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                shareMessage.textContent = 'El correo electrónico no es válido.';
+                shareMessage.classList.remove('text-green-600');
+                shareMessage.classList.add('text-red-600');
+                shareMessage.style.display = 'block';
+                return;
+            }
+
+            // Simulación de la acción de compartir
+            shareMessage.textContent = `Tablero compartido con ${email}.`;
+            shareMessage.classList.remove('text-red-600');
+            shareMessage.classList.add('text-green-600');
+            shareMessage.style.display = 'block';
+            shareEmailInput.value = ''; // Limpiar el campo
+            setTimeout(() => {
+                shareMessage.style.display = 'none';
+            }, 3000);
+        });
+
+        // Renderizar las columnas iniciales al cargar la página
+        window.onload = renderColumns;
+    </script>
+</body>
+</html>
